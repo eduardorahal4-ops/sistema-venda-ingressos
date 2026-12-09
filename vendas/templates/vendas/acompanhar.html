@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Acompanhar Compra #{{ compra.id }}</title>
+    <link href="https://jsdelivr.net" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div class="container mt-5">
+    <div class="card shadow">
+        <div class="card-header bg-dark text-white d-flex justify-content-between">
+            <span>Acompanhamento da Compra #{{ compra.id }}</span>
+            <a href="/" class="btn btn-sm btn-outline-light">Voltar</a>
+        </div>
+        <div class="card-body">
+            <h5>Cliente: {{ compra.nome_cliente }} ({{ compra.email_cliente }})</h5>
+            <p><strong>Evento:</strong> {{ compra.evento.nome }} | <strong>Qtd:</strong> {{ compra.quantidade }} | <strong>Total:</strong> R$ {{ compra.valor_total }}</p>
+
+            <div class="alert alert-info mt-3">
+                <strong>Status Atual:</strong> <span id="status-texto" class="badge bg-primary fs-6">{{ compra.get_status_display }}</span>
+                <div id="erro-texto" class="text-danger mt-2 small"></div>
+            </div>
+
+            <div id="area-ingressos" class="mt-4" style="display: none;">
+                <h5>🎟️ Seus Ingressos Emitidos:</h5>
+                <div id="lista-ingressos" class="row"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const urlApi = "/api/compra/{{ compra.codigo }}/";
+
+    async function atualizarStatus() {
+        const res = await fetch(urlApi);
+        const dados = await res.json();
+
+        const badge = document.getElementById('status-texto');
+        badge.innerText = dados.status_display + " (" + dados.status + ")";
+
+        if (dados.status === 'CONCLUIDO') badge.className = 'badge bg-success fs-6';
+        else if (dados.status === 'PAGAMENTO_RECUSADO' || dados.status === 'ERRO') badge.className = 'badge bg-danger fs-6';
+        else badge.className = 'badge bg-warning text-dark fs-6';
+
+        document.getElementById('erro-texto').innerText = dados.mensagem_erro ? "Log: " + dados.mensagem_erro : "";
+
+        if (dados.ingressos.length > 0) {
+            document.getElementById('area-ingressos').style.display = 'block';
+            const lista = document.getElementById('lista-ingressos');
+            lista.innerHTML = dados.ingressos.map(ing => `
+                <div class="col-md-6 mb-2">
+                    <div class="card border-success">
+                        <div class="card-body">
+                            <strong>Código:</strong> <code>${ing.codigo_unico}</code><br>
+                            <strong>Titular:</strong> ${ing.nome_cliente}<br>
+                            <strong>Emissão:</strong> ${ing.data_emissao} (${ing.status})
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        if (!['CONCLUIDO', 'PAGAMENTO_RECUSADO', 'ERRO'].includes(dados.status)) {
+            setTimeout(atualizarStatus, 1500);
+        }
+    }
+
+    atualizarStatus();
+</script>
+</body>
+</html>

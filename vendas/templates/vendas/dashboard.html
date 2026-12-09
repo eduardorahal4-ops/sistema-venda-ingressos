@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard Administrativo</title>
+    <link href="https://jsdelivr.net" rel="stylesheet">
+</head>
+<body class="bg-light">
+<nav class="navbar navbar-dark bg-dark mb-4">
+    <div class="container">
+        <a class="navbar-brand" href="/dashboard/">📊 Dashboard Administrativo</a>
+        <div>
+            <a href="http://localhost:15672" target="_blank" class="btn btn-warning btn-sm me-2">Abrir RabbitMQ Management</a>
+            <a href="/" class="btn btn-outline-light btn-sm">Tela de Compra</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    {% for message in messages %}
+        <div class="alert alert-success">{{ message }}</div>
+    {% endfor %}
+
+    <!-- Simulador de Demanda (Requisito 10) -->
+    <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-secondary text-white"><strong>⚡ Simulação de Demanda e Escalabilidade</strong></div>
+        <div class="card-body">
+            <form method="POST" action="/dashboard/simular/" class="row g-3 align-items-end">
+                {% csrf_token %}
+                <div class="col-md-5">
+                    <label class="form-label">Evento para Simulação</label>
+                    <select name="evento_id" class="form-select" required>
+                        {% for ev in eventos %}
+                            <option value="{{ ev.id }}">{{ ev.nome }} ({{ ev.quantidade_disponivel }} disponíveis)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Volume de Solicitações</label>
+                    <select name="qtd_solicitacoes" class="form-select">
+                        <option value="10">10 solicitações</option>
+                        <option value="50">50 solicitações</option>
+                        <option value="100">100 solicitações</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary w-100">Disparar Carga</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Indicadores (Requisito 11) -->
+    <div class="row text-center mb-4">
+        <div class="col-md-3 mb-2"><div class="card p-3"><h6>Eventos</h6><h3 id="m-eventos">0</h3></div></div>
+        <div class="col-md-3 mb-2"><div class="card p-3"><h6>Compras Realizadas</h6><h3 id="m-compras">0</h3></div></div>
+        <div class="col-md-3 mb-2"><div class="card p-3 text-warning"><h6>Pendentes</h6><h3 id="m-pendentes">0</h3></div></div>
+        <div class="col-md-3 mb-2"><div class="card p-3 text-success"><h6>Concluídas</h6><h3 id="m-concluidas">0</h3></div></div>
+        <div class="col-md-3 mb-2"><div class="card p-3 text-primary"><h6>Pgto. Aprovados</h6><h3 id="m-aprovados">0</h3></div></div>
+        <div class="col-md-3 mb-2"><div class="card p-3 text-danger"><h6>Pgto. Recusados</h6><h3 id="m-recusados">0</h3></div></div>
+        <div class="col-md-3 mb-2"><div class="card p-3 text-info"><h6>Ingressos Emitidos</h6><h3 id="m-ingressos">0</h3></div></div>
+        <div class="col-md-3 mb-2"><div class="card p-3 text-danger"><h6>Compras com Falha</h6><h3 id="m-falhas">0</h3></div></div>
+    </div>
+
+    <!-- Tabela de Compras -->
+    <div class="card shadow-sm">
+        <div class="card-header"><strong>Últimas Compras (Atualização Automática)</strong></div>
+        <div class="table-responsive">
+            <table class="table table-striped mb-0">
+                <thead>
+                    <tr>
+                        <th>#ID</th><th>Cliente</th><th>Evento</th><th>Qtd</th><th>Total</th><th>Status</th><th>Ação</th>
+                    </tr>
+                </thead>
+                <tbody id="tabela-compras"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function atualizarDashboard() {
+        const res = await fetch('/api/dashboard/');
+        const d = await res.json();
+
+        document.getElementById('m-eventos').innerText = d.total_eventos;
+        document.getElementById('m-compras').innerText = d.total_compras;
+        document.getElementById('m-pendentes').innerText = d.compras_pendentes;
+        document.getElementById('m-concluidas').innerText = d.compras_concluidas;
+        document.getElementById('m-aprovados').innerText = d.pagamentos_aprovados;
+        document.getElementById('m-recusados').innerText = d.pagamentos_recusados;
+        document.getElementById('m-ingressos').innerText = d.ingressos_emitidos;
+        document.getElementById('m-falhas').innerText = d.compras_falhas;
+
+        document.getElementById('tabela-compras').innerHTML = d.compras.map(c => `
+            <tr>
+                <td>#${c.id}</td>
+                <td>${c.cliente}</td>
+                <td>${c.evento}</td>
+                <td>${c.quantidade}</td>
+                <td>R$ ${c.valor_total}</td>
+                <td><span class="badge bg-secondary">${c.status}</span></td>
+                <td><a href="/compra/${c.codigo}/" class="btn btn-sm btn-outline-primary">Ver</a></td>
+            </tr>
+        `).join('');
+    }
+
+    atualizarDashboard();
+    setInterval(atualizarDashboard, 2000);
+</script>
+</body>
+</html>
